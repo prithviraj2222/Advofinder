@@ -15,4 +15,4 @@ const authorize = (...allowedRoles: string[]) => {
   };
 };
 
-export default authorize;
+export default authorize; 

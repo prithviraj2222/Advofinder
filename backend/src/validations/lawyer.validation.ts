@@ -10,6 +10,7 @@ export const updateLawyerSchema = updateUserSchema.extend({
   state: z.string().trim().min(1).optional(),
   country: z.string().trim().min(1).optional(),
   pincode: z.string().regex(/^[0-9]{6}$/).optional(),
+  practiceAreaIds: z.array(z.number().int().positive()).optional(),
 });
 
 export const lawyerQuerySchema = z.object({

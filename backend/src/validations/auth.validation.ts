@@ -22,6 +22,7 @@ export const advocateRegisterSchema = z.object({
   state: z.string().trim().min(1),
   country: z.string().trim().min(1),
   pincode: z.string().regex(/^[0-9]{6}$/),
+  practiceAreaIds: z.array(z.number().int().positive()).optional(),
 });
 
 export const loginSchema = z.object({
