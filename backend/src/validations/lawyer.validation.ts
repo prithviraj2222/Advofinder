@@ -24,6 +24,7 @@ export const lawyerQuerySchema = z.object({
   experience: z.coerce.number().min(0).optional(),
   consultationFee: z.coerce.number().min(0).optional(),
   rating: z.coerce.number().min(0).max(5).optional(),
+  practiceAreaId: z.coerce.number().int().positive().optional(),
 
   sortBy: z
     .enum(["experience", "consultationFee", "rating"])

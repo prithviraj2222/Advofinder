@@ -1,9 +1,11 @@
 import { Prisma } from "../generated/prisma/client.js";
 import prisma from "../lib/prisma.js";
-type LawyerWhereInput =
-  Prisma.Args<typeof prisma.lawyer, "findMany">["where"];
+type LawyerWhereInput = Prisma.Args<typeof prisma.lawyer, "findMany">["where"];
 import AppError from "../utils/AppError.js";
-import { LawyerQueryData, UpdateLawyerData } from "../validations/lawyer.validation.js";
+import {
+  LawyerQueryData,
+  UpdateLawyerData,
+} from "../validations/lawyer.validation.js";
 
 export const getLawyerDetails = async (id: number) => {
   let lawyer = await prisma.lawyer.findUnique({
@@ -12,6 +14,11 @@ export const getLawyerDetails = async (id: number) => {
     },
     include: {
       user: true,
+      practiceAreas: {
+      include: {
+        practiceArea: true,
+      },
+    },
     },
   });
 
@@ -31,7 +38,8 @@ export const updateLawyerDetails = async (
   id: number,
   data: UpdateLawyerData,
 ) => {
-  const { firstName, lastName, phoneNumber, ...lawyerData } = data;
+  const { firstName, lastName, phoneNumber, practiceAreaIds, ...lawyerData } =
+    data;
 
   const updatedLawyer = await prisma.$transaction(async (tx) => {
     const lawyer = await tx.lawyer.update({
@@ -52,6 +60,41 @@ export const updateLawyerDetails = async (
       },
     });
 
+    if (practiceAreaIds !== undefined) {
+      const uniquePracticeAreaIds = [...new Set(practiceAreaIds)];
+
+      const practiceAreas = await tx.practiceArea.findMany({
+        where: {
+          id: {
+            in: uniquePracticeAreaIds,
+          },
+          deletedAt: null,
+        },
+        select: {
+          id: true,
+        },
+      });
+
+      if (practiceAreas.length !== uniquePracticeAreaIds.length) {
+        throw new AppError("One or more practice areas are invalid", 400);
+      }
+
+      await tx.lawyerPracticeArea.deleteMany({
+        where: {
+          lawyerId: lawyer.id,
+        },
+      });
+
+      if (uniquePracticeAreaIds.length > 0) {
+        await tx.lawyerPracticeArea.createMany({
+          data: uniquePracticeAreaIds.map((practiceAreaId) => ({
+            lawyerId: lawyer.id,
+            practiceAreaId,
+          })),
+        });
+      }
+    }
+
     const { password, ...user } = userData;
 
     return {
@@ -70,6 +113,11 @@ export const getLawyerData = async (id: number) => {
     },
     include: {
       user: true,
+      practiceAreas: {
+      include: {
+        practiceArea: true,
+      },
+    },
     },
   });
 
@@ -91,12 +139,12 @@ export const getAllLawyersDetails = async (data: LawyerQueryData) => {
 
   const skip = (page - 1) * limit;
 
-  const where: LawyerWhereInput =  {
+  const where: LawyerWhereInput = {
     deletedAt: null,
     user: {
       deletedAt: null,
       isActive: true,
-      emailVerified: true
+      emailVerified: true,
     },
   };
 
@@ -137,7 +185,7 @@ export const getAllLawyersDetails = async (data: LawyerQueryData) => {
     where.city = {
       equals: data.city,
       mode: "insensitive",
-    }
+    };
   }
 
   if (data.state) {
@@ -146,6 +194,14 @@ export const getAllLawyersDetails = async (data: LawyerQueryData) => {
       mode: "insensitive",
     };
   }
+
+  if (data.practiceAreaId !== undefined) {
+  where.practiceAreas = {
+    some: {
+      practiceAreaId: data.practiceAreaId,
+    },
+  };
+}
 
   if (data.experience !== undefined) {
     where.experience = {
@@ -165,7 +221,7 @@ export const getAllLawyersDetails = async (data: LawyerQueryData) => {
     };
   }
 
-  let orderBy: Prisma.Args<typeof prisma.lawyer, "findMany">["orderBy"]  = {
+  let orderBy: Prisma.Args<typeof prisma.lawyer, "findMany">["orderBy"] = {
     createdAt: "desc",
   };
 
@@ -195,6 +251,11 @@ export const getAllLawyersDetails = async (data: LawyerQueryData) => {
       orderBy,
       include: {
         user: true,
+        practiceAreas: {
+      include: {
+        practiceArea: true,
+      },
+    },
       },
     }),
 
@@ -223,4 +284,4 @@ export const getAllLawyersDetails = async (data: LawyerQueryData) => {
       totalPages,
     },
   };
-} 
+};

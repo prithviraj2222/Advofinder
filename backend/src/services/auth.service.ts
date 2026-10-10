@@ -78,40 +78,76 @@ export const registerAdvocate = async (data: AdvocateData) => {
 
   const hashed = await bcrypt.hash(data.password, 10);
 
-  const newUser = await prisma.user.create({
-    data: {
-      firstName: data.firstName,
-      lastName: data.lastName,
-      email: data.email,
-      password: hashed,
-      phoneNumber: data.phoneNumber,
-      role: "LAWYER",
-    },
+  const newLawyer = await prisma.$transaction(async (tx) => {
+    const newUser = await tx.user.create({
+      data: {
+        firstName: data.firstName,
+        lastName: data.lastName,
+        email: data.email,
+        password: hashed,
+        phoneNumber: data.phoneNumber,
+        role: "LAWYER",
+      },
+    });
+
+    const newLawyer = await tx.lawyer.create({
+      data: {
+        userId: newUser.id,
+        barCouncilNumber: data.barCouncilNumber,
+        city: data.city,
+        state: data.state,
+        country: data.country,
+        pincode: data.pincode,
+      },
+    });
+
+    if (data.practiceAreaIds?.length) {
+         const uniquePracticeAreaIds = [
+        ...new Set(data.practiceAreaIds),
+      ];
+
+      const practiceAreas = await tx.practiceArea.findMany({
+        where: {
+          id: {
+            in: uniquePracticeAreaIds,
+          },
+          deletedAt: null,
+        },
+        select: {
+          id: true,
+        },
+      });
+
+      if (practiceAreas.length !== uniquePracticeAreaIds.length) {
+        throw new AppError(
+          "One or more practice areas are invalid",
+          400,
+        );
+      }
+      
+      await tx.lawyerPracticeArea.createMany({
+        data: uniquePracticeAreaIds.map((practiceAreaId) => ({
+          lawyerId: newLawyer.id,
+          practiceAreaId,
+        })),
+      });
+    }
+
+    await tx.otp.deleteMany({
+      where: {
+        email: data.email,
+      },
+    });
+
+    const { password, ...user } = newUser;
+
+    return {
+      user,
+      lawyer: newLawyer,
+    };
   });
 
-  const newLawyer = await prisma.lawyer.create({
-    data: {
-      userId: newUser.id,
-      barCouncilNumber: data.barCouncilNumber,
-      city: data.city,
-      state: data.state,
-      country: data.country,
-      pincode: data.pincode,
-    },
-  });
-
-  await prisma.otp.deleteMany({
-    where: {
-      email: data.email,
-    },
-  });
-
-  const { password, ...user } = newUser;
-
-  return {
-    user,
-    lawyer: newLawyer,
-  };
+  return newLawyer;
 };
 
 export const loginUser = async (data: LoginData) => {
