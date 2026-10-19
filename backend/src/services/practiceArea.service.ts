@@ -1,7 +1,9 @@
 import { Prisma } from "../generated/prisma/client.js";
 import prisma from "../lib/prisma.js";
-type PracticeAreaWhereInput =
-  Prisma.Args<typeof prisma.practiceArea, "findMany">["where"];
+type PracticeAreaWhereInput = Prisma.Args<
+  typeof prisma.practiceArea,
+  "findMany"
+>["where"];
 import AppError from "../utils/AppError.js";
 import {
   CreatePracticeAreaData,
@@ -13,11 +15,23 @@ export const createPracticeArea = async (data: CreatePracticeAreaData) => {
   const oldPracticeArea = await prisma.practiceArea.findUnique({
     where: {
       name: data.name,
+      deletedAt: null,
     },
   });
 
-  if (oldPracticeArea && oldPracticeArea.deletedAt === null) {
-    throw new AppError("Practice area already exists", 409);
+  if (oldPracticeArea) {
+    if (oldPracticeArea.deletedAt === null) {
+      throw new AppError("Practice area already exists", 409);
+    }
+
+    return await prisma.practiceArea.update({
+      where: {
+        id: oldPracticeArea.id,
+      },
+      data: {
+        deletedAt: null,
+      },
+    });
   }
 
   const practiceArea = await prisma.practiceArea.create({
@@ -57,7 +71,7 @@ export const deletePracticeArea = async (id: number) => {
 
   return {
     message: "Practice Area deleted successfully",
-  }
+  };
 };
 
 export const getAllPracticeAreas = async (data: PracticeAreaQueryData) => {
@@ -66,7 +80,7 @@ export const getAllPracticeAreas = async (data: PracticeAreaQueryData) => {
 
   const skip = (page - 1) * limit;
 
-  const where: PracticeAreaWhereInput =  {
+  const where: PracticeAreaWhereInput = {
     deletedAt: null,
   };
 
@@ -74,12 +88,13 @@ export const getAllPracticeAreas = async (data: PracticeAreaQueryData) => {
     where.name = {
       contains: data.search,
       mode: "insensitive",
-    }
+    };
   }
 
-  let orderBy: Prisma.Args<typeof prisma.practiceArea, "findMany">["orderBy"]  = {
-    createdAt: "desc",
-  };
+  let orderBy: Prisma.Args<typeof prisma.practiceArea, "findMany">["orderBy"] =
+    {
+      createdAt: "desc",
+    };
 
   if (data.sortBy === "name") {
     orderBy = {
@@ -119,4 +134,4 @@ export const getAllPracticeAreas = async (data: PracticeAreaQueryData) => {
       totalPages,
     },
   };
-} 
+};

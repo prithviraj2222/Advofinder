@@ -23,7 +23,7 @@ export const createNewPracticeArea = async (
 
     return res.status(201).json({
       success: true,
-      message: "Practice are created successfully",
+      message: "Practice area created successfully",
       data: result,
     });
   } catch (error) {

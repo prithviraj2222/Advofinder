@@ -5,7 +5,7 @@ export const createPracticeAreaSchema = z.object({
 });
 
 export const updatePracticeAreaSchema = z.object({
-  name: z.string().trim().min(2).optional(),
+  name: z.string().trim().min(2),
 });
 
 export const practiceAreaQuerySchema = z.object({

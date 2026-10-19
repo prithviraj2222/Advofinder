@@ -4,6 +4,7 @@ import authRoutes from "./routes/auth.routes.js";
 import userRoutes from "./routes/user.routes.js";
 import lawyerRoutes from "./routes/lawyer.routes.js";
 import practiceAreaRoutes from "./routes/practiceArea.routes.js";
+import blogCategoryRoutes from "./routes/blogCategory.routes.js";
 
 const app: Express = express();
 
@@ -14,6 +15,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/lawyers", lawyerRoutes);
 app.use("/api/practice-areas", practiceAreaRoutes);
+app.use("/api/blog-categories", blogCategoryRoutes);
 app.use("/uploads", express.static("src/uploads"));
 
 app.use(errorMiddleware);
