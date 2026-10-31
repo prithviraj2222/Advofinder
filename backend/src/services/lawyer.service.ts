@@ -15,10 +15,10 @@ export const getLawyerDetails = async (id: number) => {
     include: {
       user: true,
       practiceAreas: {
-      include: {
-        practiceArea: true,
+        include: {
+          practiceArea: true,
+        },
       },
-    },
     },
   });
 
@@ -114,10 +114,10 @@ export const getLawyerData = async (id: number) => {
     include: {
       user: true,
       practiceAreas: {
-      include: {
-        practiceArea: true,
+        include: {
+          practiceArea: true,
+        },
       },
-    },
     },
   });
 
@@ -196,12 +196,12 @@ export const getAllLawyersDetails = async (data: LawyerQueryData) => {
   }
 
   if (data.practiceAreaId !== undefined) {
-  where.practiceAreas = {
-    some: {
-      practiceAreaId: data.practiceAreaId,
-    },
-  };
-}
+    where.practiceAreas = {
+      some: {
+        practiceAreaId: data.practiceAreaId,
+      },
+    };
+  }
 
   if (data.experience !== undefined) {
     where.experience = {
@@ -252,10 +252,10 @@ export const getAllLawyersDetails = async (data: LawyerQueryData) => {
       include: {
         user: true,
         practiceAreas: {
-      include: {
-        practiceArea: true,
-      },
-    },
+          include: {
+            practiceArea: true,
+          },
+        },
       },
     }),
 
