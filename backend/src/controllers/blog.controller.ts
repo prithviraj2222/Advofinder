@@ -4,7 +4,13 @@ import {
   getAllBlogsSchema,
   updateBlogSchema,
 } from "../validations/blog.validation.js";
-import { createBlog, deleteBlog, getAllBlogs, updateBlog } from "../services/blog.service.js";
+import {
+  createBlog,
+  deleteBlog,
+  getAllBlogs,
+  getBlog,
+  updateBlog,
+} from "../services/blog.service.js";
 
 export const createNewBlog = async (
   req: Request,
@@ -89,3 +95,21 @@ export const fetchAllBlogs = async (
   }
 };
 
+export const fetchBlog = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    const slug = String(req.params.slug);
+
+    const result = await getBlog(slug);
+
+    return res.status(200).json({
+      success: true,
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+};

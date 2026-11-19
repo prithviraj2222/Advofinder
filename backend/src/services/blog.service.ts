@@ -214,7 +214,13 @@ export const getAllBlogs = async (data: GetAllBlogsData) => {
       skip,
       take: limit,
       orderBy,
-      include: {
+      select: {
+        id: true,
+        title: true,
+        slug: true,
+        thumbnail: true,
+        publishedAt: true,
+
         category: {
           select: {
             id: true,
@@ -224,6 +230,12 @@ export const getAllBlogs = async (data: GetAllBlogsData) => {
         lawyer: {
           select: {
             id: true,
+            user: {
+              select: {
+                firstName:true,
+                lastName: true,
+              }
+            }
           },
         },
       },
@@ -246,3 +258,39 @@ export const getAllBlogs = async (data: GetAllBlogsData) => {
     },
   };
 };
+
+
+export const getBlog = async (slug: string) => {
+  const blog = await prisma.blog.findUnique({
+    where: {
+      slug,
+      deletedAt: null
+    },
+    include: {
+      category: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+        lawyer: {
+          select: {
+            id: true,
+            user: {
+              select: {
+                firstName: true,
+                lastName: true,
+                profileImage: true,
+              }
+            }
+          },
+        },
+    }
+  });
+
+  if(!blog){
+      throw new AppError("Blog not found", 404);
+  }
+
+  return blog;
+}
