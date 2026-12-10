@@ -7,6 +7,7 @@ import practiceAreaRoutes from "./routes/practiceArea.routes.js";
 import blogCategoryRoutes from "./routes/blogCategory.routes.js";
 import blogRoutes from "./routes/blog.routes.js";
 import questionRoutes from "./routes/question.routes.js";
+import answerRoutes from "./routes/answer.routes.js";
 
 const app: Express = express();
 
@@ -20,6 +21,7 @@ app.use("/api/practice-areas", practiceAreaRoutes);
 app.use("/api/blog-categories", blogCategoryRoutes);
 app.use("/api/blogs", blogRoutes);
 app.use("/api/questions", questionRoutes);
+app.use("/api/answers", answerRoutes);
 app.use("/uploads", express.static("src/uploads"));
 
 app.use(errorMiddleware);
