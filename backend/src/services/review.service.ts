@@ -7,6 +7,7 @@ import {
   GetLawyerReviewsData,
   UpdateReviewData,
 } from "../validations/review.validation.js";
+import { createNotification } from "./notification.service.js";
 
 const updateLawyerRating = async (lawyerId: number) => {
   const stats = await prisma.review.aggregate({
@@ -68,7 +69,14 @@ export const createReview = async (userId: number, data: CreateReviewData) => {
         },
       });
 
-      await updateLawyerRating(data.lawyerId);
+      await Promise.all([
+        updateLawyerRating(data.lawyerId),
+        createNotification(
+          lawyer.userId,
+          "New Review",
+          "You received a new review on your profile.",
+        ),
+      ]);
       return newReview;
     }
   } else {
@@ -81,7 +89,14 @@ export const createReview = async (userId: number, data: CreateReviewData) => {
       },
     });
 
-    await updateLawyerRating(data.lawyerId);
+    await Promise.all([
+      updateLawyerRating(data.lawyerId),
+      createNotification(
+        lawyer.userId,
+        "New Review",
+        "You received a new review on your profile.",
+      ),
+    ]);
     return newReview;
   }
 };

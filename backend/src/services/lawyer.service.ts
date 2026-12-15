@@ -5,7 +5,9 @@ import AppError from "../utils/AppError.js";
 import {
   LawyerQueryData,
   UpdateLawyerData,
+  VerifyLawyerData,
 } from "../validations/lawyer.validation.js";
+import { createNotification } from "./notification.service.js";
 
 export const getLawyerDetails = async (id: number) => {
   let lawyer = await prisma.lawyer.findUnique({
@@ -284,4 +286,36 @@ export const getAllLawyersDetails = async (data: LawyerQueryData) => {
       totalPages,
     },
   };
+};
+
+export const verifyLawyer = async (id: number, data: VerifyLawyerData) => {
+  const lawyer = await prisma.lawyer.findUnique({
+    where: {
+      id,
+      deletedAt: null,
+    },
+  });
+
+  if (!lawyer) {
+    throw new AppError("Lawyer profile not found", 404);
+  }
+
+  const updatedLawyer = await prisma.lawyer.update({
+    where: {
+      id,
+    },
+    data: {
+      isVerified: data.isVerified,
+    },
+  });
+
+  await createNotification(
+    lawyer.userId,
+    data.isVerified ? "Profile Verified" : "Profile Unverified",
+    data.isVerified
+      ? "Your advocate profile has been verified by admin."
+      : "Your advocate profile verification has been revoked by admin.",
+  );
+
+  return updatedLawyer;
 };

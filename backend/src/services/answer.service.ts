@@ -4,6 +4,7 @@ import {
   CreateAnswerData,
   UpdateAnswerData,
 } from "../validations/answer.validation.js";
+import { createNotification } from "./notification.service.js";
 
 export const createAnswer = async (userId: number, data: CreateAnswerData) => {
   const lawyer = await prisma.lawyer.findUnique({
@@ -49,6 +50,12 @@ export const createAnswer = async (userId: number, data: CreateAnswerData) => {
         },
       });
 
+      await createNotification(
+        question.userId,
+        "New Answer",
+        "A lawyer has answered your question.",
+      );
+
       return newAnswer;
     }
   }
@@ -60,6 +67,12 @@ export const createAnswer = async (userId: number, data: CreateAnswerData) => {
       answer: data.answer,
     },
   });
+
+  await createNotification(
+    question.userId,
+    "New Answer",
+    "A lawyer has answered your question.",
+  );
 
   return newAnswer;
 };

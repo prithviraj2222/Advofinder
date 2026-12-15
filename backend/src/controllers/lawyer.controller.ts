@@ -4,8 +4,13 @@ import {
   getLawyerData,
   getLawyerDetails,
   updateLawyerDetails,
+  verifyLawyer,
 } from "../services/lawyer.service.js";
-import { lawyerQuerySchema, updateLawyerSchema } from "../validations/lawyer.validation.js";
+import {
+  lawyerQuerySchema,
+  updateLawyerSchema,
+  verifyLawyerSchema,
+} from "../validations/lawyer.validation.js";
 
 export const getLawyerProfile = async (
   req: Request,
@@ -55,7 +60,7 @@ export const getLawyerAllData = async (
 
     return res.status(200).json({
       success: true,
-      message: "Lawyer profile updated successfully",
+      message: "Lawyer data fetch successfully",
       data: lawyer,
     });
   } catch (error) {
@@ -79,6 +84,28 @@ export const getAllLawyer = async (
       pagination: result.pagination,
     });
   } catch (error) {
-    next(error)
+    next(error);
   }
-}
+};
+
+//admin verify lawyer
+export const verifyLawyerProfile = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    const validatedData = verifyLawyerSchema.parse(req.body);
+    const id = Number(req.params.id);
+
+    const result = await verifyLawyer(id, validatedData);
+
+    return res.status(200).json({
+      success: true,
+      message: "Lawyer verification status updated successfully",
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+};

@@ -105,10 +105,17 @@ export const login = async (
 
     const result = await loginUser(validatedData);
 
+    res.cookie("refreshToken", result.refToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+    });
+
     return res.status(200).json({
       success: true,
       message: "Login Successfully",
-      data: result,
+      data: { accessToken: result.token, user: result.user },
     });
   } catch (error) {
     next(error);
@@ -121,7 +128,8 @@ export const regenerateAccessToken = async (
   next: NextFunction,
 ) => {
   try {
-    const validatedData = refreshTokenSchema.parse(req.body);
+    const refreshToken = req.cookies?.refreshToken ?? req.body?.refreshToken;
+    const validatedData = refreshTokenSchema.parse({ refreshToken });
 
     const result = await refreshAccessToken(validatedData);
 
@@ -141,9 +149,13 @@ export const logout = async (
   next: NextFunction,
 ) => {
   try {
-    const validatedData = refreshTokenSchema.parse(req.body);
+    const refreshToken = req.cookies?.refreshToken ?? req.body?.refreshToken;
+
+    const validatedData = refreshTokenSchema.parse({ refreshToken });
 
     await logOutUser(validatedData.refreshToken);
+
+    res.clearCookie("refreshToken");
 
     return res.status(200).json({
       success: true,
@@ -206,6 +218,6 @@ export const changePass = async (
       message: result.message,
     });
   } catch (error) {
-    next(error)
+    next(error);
   }
-}
+};

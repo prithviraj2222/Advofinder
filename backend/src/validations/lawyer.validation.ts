@@ -33,5 +33,12 @@ export const lawyerQuerySchema = z.object({
   sortOrder: z.enum(["asc", "desc"]).optional(),
 });
 
+
+//this is for admin to verify lawyer
+export const verifyLawyerSchema = z.object({
+  isVerified: z.boolean(),
+});
+
+export type VerifyLawyerData = z.infer<typeof verifyLawyerSchema>;
 export type LawyerQueryData = z.infer<typeof lawyerQuerySchema>;
 export type UpdateLawyerData = z.infer<typeof updateLawyerSchema>;

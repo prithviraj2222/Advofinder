@@ -102,9 +102,7 @@ export const registerAdvocate = async (data: AdvocateData) => {
     });
 
     if (data.practiceAreaIds?.length) {
-         const uniquePracticeAreaIds = [
-        ...new Set(data.practiceAreaIds),
-      ];
+      const uniquePracticeAreaIds = [...new Set(data.practiceAreaIds)];
 
       const practiceAreas = await tx.practiceArea.findMany({
         where: {
@@ -119,12 +117,9 @@ export const registerAdvocate = async (data: AdvocateData) => {
       });
 
       if (practiceAreas.length !== uniquePracticeAreaIds.length) {
-        throw new AppError(
-          "One or more practice areas are invalid",
-          400,
-        );
+        throw new AppError("One or more practice areas are invalid", 400);
       }
-      
+
       await tx.lawyerPracticeArea.createMany({
         data: uniquePracticeAreaIds.map((practiceAreaId) => ({
           lawyerId: newLawyer.id,
@@ -194,9 +189,12 @@ export const loginUser = async (data: LoginData) => {
     },
   });
 
+  const { password, ...safeUser } = user;
+
   return {
     token,
     refToken,
+    user: safeUser,
   };
 };
 
