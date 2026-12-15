@@ -204,23 +204,18 @@ export const refreshAccessToken = async (data: RefreshTokenData) => {
     process.env.JWT_REFRESH_SECRET!,
   ) as { id: number; role: string };
 
-  const refToken = await prisma.refreshToken.findFirst({
-    where: {
-      userId: id,
-    },
-  });
-
-  if (!refToken) {
-    throw new AppError("Invalid refresh token", 401);
-  }
-
   const hashedRefreshToken = createHash("sha256")
     .update(data.refreshToken)
     .digest("hex");
 
-  const result = hashedRefreshToken === refToken.token;
+  const refToken = await prisma.refreshToken.findFirst({
+    where: {
+      userId: id,
+      token: hashedRefreshToken,
+    },
+  });
 
-  if (!result) {
+  if (!refToken) {
     throw new AppError("Invalid refresh token", 401);
   }
 
