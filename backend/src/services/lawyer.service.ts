@@ -1,5 +1,6 @@
 import { Prisma } from "../generated/prisma/client.js";
 import prisma from "../lib/prisma.js";
+import client from "../lib/redis.js";
 type LawyerWhereInput = Prisma.Args<typeof prisma.lawyer, "findMany">["where"];
 import AppError from "../utils/AppError.js";
 import {
@@ -9,7 +10,29 @@ import {
 } from "../validations/lawyer.validation.js";
 import { createNotification } from "./notification.service.js";
 
+export const lawyersCache = async () => {
+  const keys = await client.keys("lawyers:*");
+
+  if (keys.length > 0) {
+    await client.del(keys);
+  }
+};
+
+export const lawyerCache = async () => {
+  const keys = await client.keys("lawyer:*");
+
+  if (keys.length > 0) {
+    await client.del(keys);
+  }
+};
+
 export const getLawyerDetails = async (id: number) => {
+  const cacheKey = `lawyer:${id})}`;
+
+  const cacheValue = await client.get(cacheKey);
+
+  if (cacheValue) return JSON.parse(cacheValue);
+
   let lawyer = await prisma.lawyer.findUnique({
     where: {
       userId: id,
@@ -30,10 +53,14 @@ export const getLawyerDetails = async (id: number) => {
 
   const { password, ...user } = lawyer.user;
 
-  return {
+  const response = {
     ...lawyer,
     user,
   };
+
+  await client.set(cacheKey, JSON.stringify(response), "EX", 600);
+
+  return response;
 };
 
 export const updateLawyerDetails = async (
@@ -99,6 +126,9 @@ export const updateLawyerDetails = async (
 
     const { password, ...user } = userData;
 
+    await lawyersCache();
+    await lawyerCache();
+
     return {
       lawyer,
       user,
@@ -109,6 +139,12 @@ export const updateLawyerDetails = async (
 };
 
 export const getLawyerData = async (id: number) => {
+  const cacheKey = `lawyer:${id}`;
+
+  const cacheValue = await client.get(cacheKey);
+
+  if (cacheValue) return JSON.parse(cacheValue);
+
   const lawyer = await prisma.lawyer.findUnique({
     where: {
       id: id,
@@ -129,13 +165,23 @@ export const getLawyerData = async (id: number) => {
 
   const { password, ...user } = lawyer.user;
 
-  return {
+  const response = {
     ...lawyer,
     user,
   };
+
+  await client.set(cacheKey, JSON.stringify(response), "EX", 600);
+
+  return response;
 };
 
 export const getAllLawyersDetails = async (data: LawyerQueryData) => {
+  const cacheKey = `lawyers:${JSON.stringify(data)}`;
+
+  const cacheValue = await client.get(cacheKey);
+
+  if (cacheValue) return JSON.parse(cacheValue);
+
   const page = data.page ?? 1;
   const limit = data.limit ?? 10;
 
@@ -277,7 +323,7 @@ export const getAllLawyersDetails = async (data: LawyerQueryData) => {
     };
   });
 
-  return {
+  const response = {
     data: result,
     pagination: {
       page,
@@ -286,6 +332,10 @@ export const getAllLawyersDetails = async (data: LawyerQueryData) => {
       totalPages,
     },
   };
+
+  await client.set(cacheKey, JSON.stringify(response), "EX", 3600);
+
+  return response;
 };
 
 export const verifyLawyer = async (id: number, data: VerifyLawyerData) => {
@@ -316,6 +366,9 @@ export const verifyLawyer = async (id: number, data: VerifyLawyerData) => {
       ? "Your advocate profile has been verified by admin."
       : "Your advocate profile verification has been revoked by admin.",
   );
+
+  await lawyersCache();
+  await lawyerCache();
 
   return updatedLawyer;
 };

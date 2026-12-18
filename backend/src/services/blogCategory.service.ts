@@ -1,5 +1,6 @@
 import { Prisma } from "../generated/prisma/client.js";
 import prisma from "../lib/prisma.js";
+import client from "../lib/redis.js";
 import AppError from "../utils/AppError.js";
 type BlogCategoryWhereInput = Prisma.Args<
   typeof prisma.blogCategory,
@@ -10,6 +11,13 @@ import {
   CreateBlogCategoryData,
   UpdateBlogCategoryData,
 } from "../validations/blogCategory.validation.js";
+
+const clearBlogCategoriesCache = async () => {
+  const keys = await client.keys("blog-categories:*");
+  if (keys.length > 0) {
+    await client.del(keys);
+  }
+};
 
 export const createBlogCategory = async (data: CreateBlogCategoryData) => {
   const oldBlogCategory = await prisma.blogCategory.findUnique({
@@ -39,6 +47,8 @@ export const createBlogCategory = async (data: CreateBlogCategoryData) => {
     },
   });
 
+  await clearBlogCategoriesCache();
+
   return blogCategory;
 };
 
@@ -55,6 +65,8 @@ export const updateBlogCategory = async (
     },
   });
 
+  await clearBlogCategoriesCache();
+
   return blogCategory;
 };
 
@@ -68,12 +80,20 @@ export const deleteBlogCategory = async (id: number) => {
     },
   });
 
+  await clearBlogCategoriesCache();
+
   return {
     message: "Blog category deleted successfully",
   };
 };
 
 export const getAllBlogCategories = async (data: BlogCategoryQueryData) => {
+  const cacheKey = `blog-categories:${JSON.stringify(data)}`;
+
+  const cacheValue = await client.get(cacheKey);
+
+  if (cacheValue) return JSON.parse(cacheValue);
+
   const page = data.page ?? 1;
   const limit = data.limit ?? 10;
 
@@ -124,7 +144,7 @@ export const getAllBlogCategories = async (data: BlogCategoryQueryData) => {
 
   const result = blogCategories;
 
-  return {
+  const response = {
     data: result,
     pagination: {
       page,
@@ -133,4 +153,8 @@ export const getAllBlogCategories = async (data: BlogCategoryQueryData) => {
       totalPages,
     },
   };
+
+  await client.set(cacheKey, JSON.stringify(response), "EX", 3600);
+
+  return response;
 };

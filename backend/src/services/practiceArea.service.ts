@@ -1,5 +1,6 @@
 import { Prisma } from "../generated/prisma/client.js";
 import prisma from "../lib/prisma.js";
+import client from "../lib/redis.js";
 type PracticeAreaWhereInput = Prisma.Args<
   typeof prisma.practiceArea,
   "findMany"
@@ -10,6 +11,13 @@ import {
   PracticeAreaQueryData,
   UpdatePracticeAreaData,
 } from "../validations/practiceArea.validation.js";
+
+const clearPracticeAreaCache = async () => {
+  const keys = await client.keys("practice-areas:*");
+  if (keys.length > 0) {
+    await client.del(keys);
+  }
+};
 
 export const createPracticeArea = async (data: CreatePracticeAreaData) => {
   const oldPracticeArea = await prisma.practiceArea.findUnique({
@@ -40,6 +48,8 @@ export const createPracticeArea = async (data: CreatePracticeAreaData) => {
     },
   });
 
+  await clearPracticeAreaCache();
+
   return practiceArea;
 };
 
@@ -56,6 +66,8 @@ export const updatePracticeArea = async (
     },
   });
 
+  await clearPracticeAreaCache();
+
   return practiceArea;
 };
 
@@ -69,12 +81,20 @@ export const deletePracticeArea = async (id: number) => {
     },
   });
 
+  await clearPracticeAreaCache();
+
   return {
     message: "Practice Area deleted successfully",
   };
 };
 
 export const getAllPracticeAreas = async (data: PracticeAreaQueryData) => {
+  const cacheKey = `practice-areas:${JSON.stringify(data)}`;
+
+  const cacheValue = await client.get(cacheKey);
+
+  if (cacheValue) return JSON.parse(cacheValue);
+
   const page = data.page ?? 1;
   const limit = data.limit ?? 10;
 
@@ -125,7 +145,7 @@ export const getAllPracticeAreas = async (data: PracticeAreaQueryData) => {
 
   const result = practiceAreas;
 
-  return {
+  const response = {
     data: result,
     pagination: {
       page,
@@ -134,4 +154,8 @@ export const getAllPracticeAreas = async (data: PracticeAreaQueryData) => {
       totalPages,
     },
   };
+
+  await client.set(cacheKey, JSON.stringify(response), "EX", 3600);
+
+  return response;
 };

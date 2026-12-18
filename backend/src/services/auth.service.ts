@@ -12,6 +12,7 @@ import bcrypt from "bcrypt";
 import { createHash } from "crypto";
 import { storeOtp } from "./otp.service.js";
 import jwt from "jsonwebtoken";
+import { lawyerCache, lawyersCache } from "./lawyer.service.js";
 
 export const sendRegistrationOtp = async (email: string) => {
   const oldUser = await prisma.user.findUnique({
@@ -135,6 +136,9 @@ export const registerAdvocate = async (data: AdvocateData) => {
     });
 
     const { password, ...user } = newUser;
+
+    await lawyersCache();
+    await lawyerCache();
 
     return {
       user,

@@ -1,5 +1,6 @@
 import { Prisma } from "../generated/prisma/client.js";
 import prisma from "../lib/prisma.js";
+import client from "../lib/redis.js";
 import AppError from "../utils/AppError.js";
 type BlogWhereInput = Prisma.Args<typeof prisma.blog, "findMany">["where"];
 import type {
@@ -7,6 +8,20 @@ import type {
   GetAllBlogsData,
   UpdateBlogData,
 } from "../validations/blog.validation.js";
+
+const clearBlogsCache = async () => {
+  const keys = "blogs:*";
+  if (keys.length > 0) {
+    await client.del(keys);
+  }
+};
+
+const clearBlogCache = async () => {
+  const keys = "blog:*";
+  if (keys.length > 0) {
+    await client.del(keys);
+  }
+};
 
 export const createBlog = async (userId: number, data: CreateBlogData) => {
   const lawyer = await prisma.lawyer.findUnique({
@@ -61,6 +76,9 @@ export const createBlog = async (userId: number, data: CreateBlogData) => {
       publishedAt: data.publishedAt ?? new Date(),
     },
   });
+
+  await clearBlogsCache();
+  await clearBlogCache();
 
   return blog;
 };
@@ -137,6 +155,9 @@ export const updateBlog = async (
     },
   });
 
+  await clearBlogsCache();
+  await clearBlogCache();
+
   return blog;
 };
 
@@ -173,12 +194,21 @@ export const deleteBlog = async (userId: number, id: number) => {
     },
   });
 
+  await clearBlogsCache();
+  await clearBlogCache();
+
   return {
     message: "Blog deleted successfully",
   };
 };
 
 export const getAllBlogs = async (data: GetAllBlogsData) => {
+  const cacheKey = `blogs:${JSON.stringify(data)}`;
+
+  const cacheValue = await client.get(cacheKey);
+
+  if (cacheValue) return JSON.parse(cacheValue);
+
   const page = data.page ?? 1;
   const limit = data.limit ?? 10;
 
@@ -232,10 +262,10 @@ export const getAllBlogs = async (data: GetAllBlogsData) => {
             id: true,
             user: {
               select: {
-                firstName:true,
+                firstName: true,
                 lastName: true,
-              }
-            }
+              },
+            },
           },
         },
       },
@@ -248,7 +278,7 @@ export const getAllBlogs = async (data: GetAllBlogsData) => {
 
   const totalPages = Math.ceil(total / limit);
 
-  return {
+  const response = {
     data: blogs,
     pagination: {
       page,
@@ -257,40 +287,51 @@ export const getAllBlogs = async (data: GetAllBlogsData) => {
       totalPages,
     },
   };
+
+  await client.set(cacheKey, JSON.stringify(response), "EX", 3600);
+
+  return response;
 };
 
-
 export const getBlog = async (slug: string) => {
+  const cacheKey = `blog:${slug}`;
+
+  const cacheValue = await client.get(cacheKey);
+
+  if (cacheValue) return JSON.parse(cacheValue);
+
   const blog = await prisma.blog.findUnique({
     where: {
       slug,
-      deletedAt: null
+      deletedAt: null,
     },
     include: {
       category: {
-          select: {
-            id: true,
-            name: true,
+        select: {
+          id: true,
+          name: true,
+        },
+      },
+      lawyer: {
+        select: {
+          id: true,
+          user: {
+            select: {
+              firstName: true,
+              lastName: true,
+              profileImage: true,
+            },
           },
         },
-        lawyer: {
-          select: {
-            id: true,
-            user: {
-              select: {
-                firstName: true,
-                lastName: true,
-                profileImage: true,
-              }
-            }
-          },
-        },
-    }
+      },
+    },
   });
 
-  if(!blog){
-      throw new AppError("Blog not found", 404);
+  if (!blog) {
+    throw new AppError("Blog not found", 404);
   }
 
+  await client.set(cacheKey, JSON.stringify(blog), "EX", 3600);
+
   return blog;
-}
+};

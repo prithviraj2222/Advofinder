@@ -1,5 +1,6 @@
 import { Prisma } from "../generated/prisma/client.js";
 import prisma from "../lib/prisma.js";
+import client from "../lib/redis.js";
 import AppError from "../utils/AppError.js";
 type QuestionWhereInput = Prisma.Args<
   typeof prisma.question,
@@ -10,6 +11,20 @@ import {
   GetAllQuestionsData,
   UpdateQuestionData,
 } from "../validations/question.validation.js";
+
+export const questionsCache = async () => {
+  const keys = "questions:*";
+  if (keys.length > 0) {
+    await client.del(keys);
+  }
+};
+
+export const questionCache = async () => {
+  const keys = "question:*";
+  if (keys.length > 0) {
+    await client.del(keys);
+  }
+};
 
 export const createQuestion = async (id: number, data: CreateQuestionData) => {
   const user = await prisma.user.findUnique({
@@ -43,6 +58,9 @@ export const createQuestion = async (id: number, data: CreateQuestionData) => {
       isAnonymous: data.isAnonymous ?? false,
     },
   });
+
+  await questionsCache();
+  await questionCache();
 
   return question;
 };
@@ -98,6 +116,9 @@ export const updateQuestion = async (
     },
   });
 
+  await questionsCache();
+  await questionCache();
+
   return newQuestion;
 };
 
@@ -134,12 +155,21 @@ export const deleteQuestion = async (userId: number, id: number) => {
     },
   });
 
+  await questionsCache();
+  await questionCache();
+
   return {
     message: "Question deleted successfully",
   };
 };
 
 export const getAllQuestions = async (data: GetAllQuestionsData) => {
+  const cacheKey = `questions:${JSON.stringify(data)}`;
+
+  const cacheValue = await client.get(cacheKey);
+
+  if (cacheValue) return JSON.parse(cacheValue);
+
   const page = data.page ?? 1;
   const limit = data.limit ?? 10;
 
@@ -224,7 +254,7 @@ export const getAllQuestions = async (data: GetAllQuestionsData) => {
     user: q.isAnonymous ? null : q.user,
   }));
 
-  return {
+  const response = {
     data: sanitizedQuestions,
     pagination: {
       page,
@@ -233,9 +263,19 @@ export const getAllQuestions = async (data: GetAllQuestionsData) => {
       totalPages,
     },
   };
+
+  await client.set(cacheKey, JSON.stringify(response), "EX", 3600);
+
+  return response;
 };
 
 export const getQuestion = async (id: number) => {
+  const cacheKey = `question:${id}`;
+
+  const cacheValue = await client.get(cacheKey);
+
+  if (cacheValue) return JSON.parse(cacheValue);
+
   const question = await prisma.question.findUnique({
     where: {
       id,
@@ -287,8 +327,12 @@ export const getQuestion = async (id: number) => {
     throw new AppError("Question not found", 404);
   }
 
-  return {
+  const response = {
     ...question,
     user: question.isAnonymous ? null : question.user,
   };
+
+  await client.set(cacheKey, JSON.stringify(response), "EX", 3600);
+
+  return response;
 };

@@ -5,6 +5,7 @@ import {
   UpdateAnswerData,
 } from "../validations/answer.validation.js";
 import { createNotification } from "./notification.service.js";
+import { questionCache, questionsCache } from "./question.service.js";
 
 export const createAnswer = async (userId: number, data: CreateAnswerData) => {
   const lawyer = await prisma.lawyer.findUnique({
@@ -74,6 +75,9 @@ export const createAnswer = async (userId: number, data: CreateAnswerData) => {
     "A lawyer has answered your question.",
   );
 
+  await questionCache();
+  await questionsCache();
+
   return newAnswer;
 };
 
@@ -114,6 +118,8 @@ export const updateAnswer = async (
     },
   });
 
+  await questionCache();
+
   return updatedAnswer;
 };
 
@@ -149,6 +155,9 @@ export const deleteAnswer = async (id: number, userId: number) => {
       deletedAt: new Date(),
     },
   });
+
+  await questionCache();
+  await questionsCache();
 
   return {
     message: "Answer deleted successfully",
