@@ -133,10 +133,17 @@ export const regenerateAccessToken = async (
 
     const result = await refreshAccessToken(validatedData);
 
+    res.cookie("refreshToken", result.newRefToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+    });
+
     return res.status(200).json({
       success: true,
       message: "Access token refreshed successfully",
-      data: result,
+      data: {accessToken: result.token},
     });
   } catch (error) {
     next(error);

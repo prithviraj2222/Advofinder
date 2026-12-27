@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { create } from "zustand";
 
 export interface AuthUser {
@@ -12,6 +13,8 @@ export interface AuthUser {
 interface AuthState {
   user: AuthUser | null;
   accessToken: string | null;
+  isAuthLoading: boolean;
+  setAuthLoading: (isAuthLoading: boolean) => void;
   setAuth: (user: AuthUser, accessToken: string) => void;
   setAccessToken: (accessToken: string) => void;
   logout: () => void;
@@ -20,6 +23,8 @@ interface AuthState {
 export const useAuthStore = create<AuthState>((set) => ({
   user: null,
   accessToken: null,
+  isAuthLoading: true,
+  setAuthLoading: (isAuthLoading) => set({isAuthLoading}),
   setAuth: (user, accessToken) => set({ user, accessToken }),
   setAccessToken: (accessToken) => set({ accessToken }),
   logout: () => set({ user: null, accessToken: null }),
